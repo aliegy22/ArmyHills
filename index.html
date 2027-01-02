@@ -128,6 +128,9 @@
             <button type="button" data-page="applications" class="nav-link w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 font-bold transition text-gray-300 hover:bg-white/5 hover:text-white">
                 <i class="fa-solid fa-file-signature w-5 text-center"></i> التقديمات
             </button>
+            <button type="button" data-page="officers-status" class="nav-link w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 font-bold transition text-gray-300 hover:bg-white/5 hover:text-white">
+                <i class="fa-solid fa-user-clock w-5 text-center"></i> حالة الضباط
+            </button>
         </nav>
         <div class="p-4 border-t border-white/10 text-center text-xs text-gray-500">
             <i class="fa-solid fa-shield-halved ml-1 text-[#d4af37]"></i> نظام Army Hills التكتيكي
@@ -273,6 +276,41 @@
             <div id="applications-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
         </section>
 
+        <!-- ==================== PAGE 5: OFFICERS STATUS ==================== -->
+        <section id="page-officers-status" class="page-section hidden fade-in max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-16 space-y-14">
+            <div class="text-center mb-8">
+                <span class="inline-block bg-sky-600/20 text-sky-400 border border-sky-500/40 px-4 py-1 rounded-full text-xs font-bold mb-3">
+                    <i class="fa-solid fa-user-shield ml-1"></i> المتابعة الإدارية
+                </span>
+                <h1 class="text-3xl sm:text-4xl font-black text-white mb-2">حالة الضباط</h1>
+                <p class="text-gray-400">أحدث الترقيات المعتمدة، وقائمة الضباط في إجازة بعدّاد تنازلي تفاعلي</p>
+            </div>
+
+            <!-- Recently Promoted Officers -->
+            <div>
+                <div class="flex items-center gap-3 mb-5 border-r-4 border-[#d4af37] pr-4">
+                    <i class="fa-solid fa-angles-up text-[#d4af37] text-2xl"></i>
+                    <div>
+                        <h2 class="text-2xl font-black text-white">أحدث الضباط المرقّين</h2>
+                        <p class="text-gray-400 text-sm">قائمة آخر الترقيات الرسمية داخل Army Hills</p>
+                    </div>
+                </div>
+                <div id="promoted-officers-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- Officers on Leave (Interactive Countdown) -->
+            <div>
+                <div class="flex items-center gap-3 mb-5 border-r-4 border-sky-500 pr-4">
+                    <i class="fa-solid fa-hourglass-half text-sky-400 text-2xl"></i>
+                    <div>
+                        <h2 class="text-2xl font-black text-white">الضباط في إجازة</h2>
+                        <p class="text-gray-400 text-sm">يتم تحديث العداد تلقائياً كل ثانية ويُخفى الاسم فور انتهاء مدة الإجازة</p>
+                    </div>
+                </div>
+                <div id="leave-officers-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+        </section>
+
     </main>
 
     <!-- Footer -->
@@ -384,6 +422,7 @@
                     <button type="button" data-tab="polls" class="admin-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-gray-300 hover:bg-white/5 shrink-0">التصويتات (الاقتراحات)</button>
                     <button type="button" data-tab="candidates" class="admin-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-gray-300 hover:bg-white/5 shrink-0">صوّت للأفضل</button>
                     <button type="button" data-tab="applications" class="admin-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-gray-300 hover:bg-white/5 shrink-0">التقديمات</button>
+                    <button type="button" data-tab="officers" class="admin-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-gray-300 hover:bg-white/5 shrink-0">حالة الضباط</button>
                 </div>
                 <div id="admin-tab-content" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6"></div>
             </div>
@@ -683,6 +722,8 @@
             polls: [],
             candidates: [],
             applications: [],
+            promotedOfficers: [],
+            officersOnLeave: [],
             votedIds: new Set()
         };
 
@@ -796,7 +837,11 @@
             ],
             applications: [
                 { title: 'فتح باب التقديم لفرقة النخبة (Alpha)', description: 'مطلوب لاعبين ذوي خبرة تكتيكية عالية والتزام كامل بمواعيد التدريب.', image: 'https://placehold.co/600x360/182018/d4af37?text=Join+Alpha+Squad', link: 'https://discord.com' }
-            ]
+            ],
+            promotedOfficers: [
+                { name: 'كريم النائب', newRank: 'نائب الجيش', date: 'اليوم' }
+            ],
+            officersOnLeave: []
         };
 
         // Initialize Firebase
@@ -919,6 +964,16 @@
                 state.applications = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 renderApplications();
             }, onErr);
+
+            onSnapshot(pubCol('promotedOfficers'), (snap) => {
+                state.promotedOfficers = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+                renderPromotedOfficers();
+            }, onErr);
+
+            onSnapshot(pubCol('officersOnLeave'), (snap) => {
+                state.officersOnLeave = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.expiresAt||0) - (b.expiresAt||0));
+                renderOfficersOnLeave();
+            }, onErr);
         }
 
         // Google Admin Sign-In
@@ -958,6 +1013,8 @@
             renderPolls();
             renderCandidates();
             renderApplications();
+            renderPromotedOfficers();
+            renderOfficersOnLeave();
         }
 
         function renderSettings() {
@@ -1237,6 +1294,118 @@
                 </div>`;
             }).join('');
         }
+
+        // ==================== OFFICERS STATUS (PROMOTIONS & INTERACTIVE LEAVE) ====================
+        function formatRemainingTime(ms) {
+            if (ms <= 0) return 'انتهت الإجازة';
+            const totalSeconds = Math.floor(ms / 1000);
+            const days = Math.floor(totalSeconds / 86400);
+            const hours = Math.floor((totalSeconds % 86400) / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            const parts = [];
+            if (days > 0) parts.push(`${days} يوم`);
+            parts.push(`${String(hours).padStart(2, '0')} س`);
+            parts.push(`${String(minutes).padStart(2, '0')} د`);
+            parts.push(`${String(seconds).padStart(2, '0')} ث`);
+            return parts.join(' : ');
+        }
+
+        function renderPromotedOfficers() {
+            const grid = document.getElementById('promoted-officers-grid');
+            if (!grid) return;
+            if (!state.promotedOfficers.length) {
+                grid.innerHTML = `<p class="text-gray-500 col-span-full text-center py-6">لا توجد ترقيات مضافة حالياً.</p>`;
+                return;
+            }
+            grid.innerHTML = state.promotedOfficers.map(o => `
+                <div class="mil-card rounded-2xl p-4 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-[#d4af37]/15 text-[#d4af37] border border-[#d4af37]/40 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-angles-up"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-white text-base">${escapeHtml(o.name)}</h3>
+                            <span class="text-xs text-gray-400">${escapeHtml(o.date || '')}</span>
+                        </div>
+                    </div>
+                    <span class="bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/40 px-3 py-1 rounded-full text-xs font-black shrink-0">
+                        ${escapeHtml(o.newRank)}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        let leaveCleanupInFlight = new Set();
+        function renderOfficersOnLeave() {
+            const grid = document.getElementById('leave-officers-grid');
+            if (!grid) return;
+            const now = Date.now();
+            const active = state.officersOnLeave.filter(o => Number(o.expiresAt || 0) > now);
+
+            // Auto-delete expired records silently if admin is logged in
+            if (isAdmin) {
+                state.officersOnLeave.forEach(o => {
+                    if (Number(o.expiresAt || 0) <= now && !leaveCleanupInFlight.has(o.id)) {
+                        leaveCleanupInFlight.add(o.id);
+                        deleteDoc(pubDoc('officersOnLeave', o.id)).catch(() => {}).finally(() => leaveCleanupInFlight.delete(o.id));
+                    }
+                });
+            }
+
+            if (!active.length) {
+                grid.innerHTML = `<p class="text-gray-500 col-span-full text-center py-6">لا يوجد ضباط في إجازة حالياً.</p>`;
+                return;
+            }
+            grid.innerHTML = active.map(o => {
+                const remain = Math.max(0, Number(o.expiresAt || 0) - now);
+                const total = Math.max(1, Number(o.durationDays || 1) * 86400000);
+                const pct = Math.min(100, Math.round((remain / total) * 100));
+                return `
+                <div class="mil-card rounded-2xl p-4 space-y-3 leave-officer-card" data-expires="${Number(o.expiresAt || 0)}" data-total="${total}">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-extrabold text-white text-base">${escapeHtml(o.name)}</h3>
+                            <span class="text-xs text-sky-300 font-bold">${escapeHtml(o.rank)}</span>
+                        </div>
+                        <span class="bg-sky-600/20 text-sky-300 border border-sky-500/40 text-xs font-black px-2.5 py-1 rounded-full shrink-0">
+                            ${escapeHtml(o.durationDays)} ${Number(o.durationDays) === 1 ? 'يوم' : 'أيام'}
+                        </span>
+                    </div>
+                    <div class="bg-[#0b0e0b] border border-white/10 rounded-xl px-3 py-2 text-center">
+                        <span class="text-[11px] text-gray-400 block mb-0.5">الوقت المتبقي</span>
+                        <span class="leave-countdown font-black text-amber-400 text-sm tracking-wide">${formatRemainingTime(remain)}</span>
+                    </div>
+                    <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                        <div class="leave-progress h-full bg-gradient-to-l from-sky-400 to-amber-400 transition-all duration-1000" style="width:${pct}%"></div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // Tick every 1 second to update countdowns and hide expired cards immediately
+        setInterval(() => {
+            const cards = document.querySelectorAll('.leave-officer-card');
+            if (!cards.length) return;
+            const now = Date.now();
+            let needsRerender = false;
+            cards.forEach(card => {
+                const expiresAt = Number(card.dataset.expires || 0);
+                const total = Math.max(1, Number(card.dataset.total || 86400000));
+                const remain = expiresAt - now;
+                if (remain <= 0) {
+                    needsRerender = true;
+                } else {
+                    const textEl = card.querySelector('.leave-countdown');
+                    const barEl = card.querySelector('.leave-progress');
+                    if (textEl) textEl.textContent = formatRemainingTime(remain);
+                    if (barEl) barEl.style.width = Math.min(100, Math.round((remain / total) * 100)) + '%';
+                }
+            });
+            if (needsRerender) {
+                renderOfficersOnLeave();
+            }
+        }, 1000);
 
         // ==================== ANTI-CHEAT VOTING (SUBCOLLECTION + DAILY LIMIT) ====================
         window.initiateVote = (type, id, choice) => {
@@ -1632,6 +1801,83 @@
                     });
                     showToast('تم نشر إعلان التقديم');
                     renderAdminTab('applications');
+                };
+            }
+
+            else if (tab === 'officers') {
+                const now = Date.now();
+                c.innerHTML = `
+                <div class="space-y-8">
+                    <!-- Add Promoted Officer -->
+                    <div class="space-y-3">
+                        <h3 class="text-lg font-black text-[#d4af37]">إضافة ضابط مرقّى حديثاً</h3>
+                        <form id="add-promoted-form" class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-[#151c15] p-4 rounded-xl">
+                            <input id="pr-name" required placeholder="اسم الضابط" class="bg-[#0b0e0b] border border-white/15 rounded-lg px-3 py-2 text-white text-sm">
+                            <input id="pr-rank" required placeholder="الرتبة الجديدة" class="bg-[#0b0e0b] border border-white/15 rounded-lg px-3 py-2 text-white text-sm">
+                            <input id="pr-date" placeholder="التاريخ (اختياري)" value="${new Date().toLocaleDateString('ar-EG')}" class="bg-[#0b0e0b] border border-white/15 rounded-lg px-3 py-2 text-white text-sm">
+                            <button type="submit" class="bg-[#d4af37] text-black font-black rounded-lg text-sm">+ إضافة ترقية</button>
+                        </form>
+                        <div class="space-y-2">
+                            ${state.promotedOfficers.map(o => `
+                                <div class="flex items-center justify-between bg-[#151c15] p-3 rounded-xl text-sm">
+                                    <span class="font-bold text-white">${escapeHtml(o.name)} — <span class="text-[#d4af37]">${escapeHtml(o.newRank)}</span> <span class="text-xs text-gray-400">(${escapeHtml(o.date||'')})</span></span>
+                                    <button type="button" onclick="window.adminDel('promotedOfficers','${escapeHtml(o.id)}','officers')" class="text-red-400 text-xs font-bold">حذف</button>
+                                </div>`).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Add Officer on Leave -->
+                    <div class="space-y-3">
+                        <h3 class="text-lg font-black text-sky-400">إضافة ضابط في إجازة (عدّاد تنازلي تلقائي)</h3>
+                        <form id="add-leave-form" class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-[#151c15] p-4 rounded-xl">
+                            <input id="lv-name" required placeholder="اسم الضابط" class="bg-[#0b0e0b] border border-white/15 rounded-lg px-3 py-2 text-white text-sm">
+                            <input id="lv-rank" required placeholder="الرتبة" class="bg-[#0b0e0b] border border-white/15 rounded-lg px-3 py-2 text-white text-sm">
+                            <select id="lv-days" class="bg-[#0b0e0b] border border-white/15 rounded-lg px-3 py-2 text-white text-sm">
+                                <option value="1">يوم واحد (1 يوم)</option>
+                                <option value="3">3 أيام</option>
+                                <option value="7">7 أيام</option>
+                            </select>
+                            <button type="submit" class="bg-sky-500 text-black font-black rounded-lg text-sm">+ إضافة إجازة</button>
+                        </form>
+                        <div class="space-y-2">
+                            ${state.officersOnLeave.map(o => {
+                                const rem = Math.max(0, Number(o.expiresAt||0) - now);
+                                return `
+                                <div class="flex items-center justify-between bg-[#151c15] p-3 rounded-xl text-sm gap-2 flex-wrap">
+                                    <div>
+                                        <span class="font-bold text-white">${escapeHtml(o.name)} — <span class="text-sky-300">${escapeHtml(o.rank)}</span></span>
+                                        <span class="block text-[11px] text-amber-400">المدة: ${escapeHtml(o.durationDays)} يوم | المتبقي: ${formatRemainingTime(rem)}</span>
+                                    </div>
+                                    <button type="button" onclick="window.adminDel('officersOnLeave','${escapeHtml(o.id)}','officers')" class="text-red-400 text-xs font-bold">حذف</button>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>`;
+                document.getElementById('add-promoted-form').onsubmit = async (e) => {
+                    e.preventDefault();
+                    await addDoc(pubCol('promotedOfficers'), {
+                        name: document.getElementById('pr-name').value.trim(),
+                        newRank: document.getElementById('pr-rank').value.trim(),
+                        date: document.getElementById('pr-date').value.trim(),
+                        createdAt: Date.now()
+                    });
+                    showToast('تمت إضافة الترقية');
+                    renderAdminTab('officers');
+                };
+                document.getElementById('add-leave-form').onsubmit = async (e) => {
+                    e.preventDefault();
+                    const days = Number(document.getElementById('lv-days').value);
+                    const nowMs = Date.now();
+                    await addDoc(pubCol('officersOnLeave'), {
+                        name: document.getElementById('lv-name').value.trim(),
+                        rank: document.getElementById('lv-rank').value.trim(),
+                        durationDays: days,
+                        startedAt: nowMs,
+                        expiresAt: nowMs + days * 86400000
+                    });
+                    showToast(`تمت إضافة الإجازة (${days} يوم)`);
+                    renderAdminTab('officers');
                 };
             }
         }
